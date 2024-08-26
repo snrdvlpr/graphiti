@@ -23,7 +23,8 @@ from dotenv import load_dotenv
 from transcript_parser import parse_podcast_messages
 
 from graphiti_core import Graphiti
-from graphiti_core.utils.bulk_utils import BulkEpisode
+from graphiti_core.nodes import EpisodeType
+from graphiti_core.utils.bulk_utils import RawEpisode
 from graphiti_core.utils.maintenance.graph_data_operations import clear_data
 
 load_dotenv()
@@ -70,12 +71,12 @@ async def main(use_bulk: bool = True):
                 source_description='Podcast Transcript',
             )
 
-    episodes: list[BulkEpisode] = [
-        BulkEpisode(
+    episodes: list[RawEpisode] = [
+        RawEpisode(
             name=f'Message {i}',
             content=f'{message.speaker_name} ({message.role}): {message.content}',
+            source=EpisodeType.message,
             source_description='Podcast Transcript',
-            episode_type='string',
             reference_time=message.actual_timestamp,
         )
         for i, message in enumerate(messages[3:14])

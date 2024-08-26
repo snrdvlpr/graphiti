@@ -29,7 +29,9 @@ logger = logging.getLogger(__name__)
 
 
 class OpenAIClient(LLMClient):
-    def __init__(self, config: LLMConfig):
+    def __init__(self, config: LLMConfig | None = None):
+        if config is None:
+            config = LLMConfig()
         self.client = AsyncOpenAI(api_key=config.api_key, base_url=config.base_url)
         self.model = config.model
 
@@ -48,11 +50,12 @@ class OpenAIClient(LLMClient):
                 model=self.model,
                 messages=openai_messages,
                 temperature=0,
-                max_tokens=3000,
+                max_tokens=4096,
                 response_format={'type': 'json_object'},
             )
             result = response.choices[0].message.content or ''
             return json.loads(result)
         except Exception as e:
+            print(openai_messages)
             logger.error(f'Error in generating LLM response: {e}')
             raise

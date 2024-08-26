@@ -1,0 +1,60 @@
+"""
+Copyright 2024, Zep Software, Inc.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+"""
+
+import json
+import logging
+import typing
+
+from anthropic import AsyncAnthropic
+from openai import AsyncOpenAI
+
+from ..prompts.models import Message
+from .client import LLMClient
+from .config import LLMConfig
+
+logger = logging.getLogger(__name__)
+
+
+class AnthropicClient(LLMClient):
+    def __init__(self, config: LLMConfig | None = None):
+        if config is None:
+            config = LLMConfig()
+        self.client = AsyncAnthropic(api_key=config.api_key)
+        self.model = config.model
+
+    def get_embedder(self) -> typing.Any:
+        openai_client = AsyncOpenAI()
+        return openai_client.embeddings
+
+    async def generate_response(self, messages: list[Message]) -> dict[str, typing.Any]:
+        system_message = messages[0]
+        user_messages = [{'role': m.role, 'content': m.content} for m in messages[1:]] + [
+            {'role': 'assistant', 'content': '{'}
+        ]
+
+        try:
+            result = await self.client.messages.create(
+                system='Only include JSON in the response. Do not include any additional text or explanation of the content.\n'
+                + system_message.content,
+                max_tokens=4096,
+                messages=user_messages,  # type: ignore
+                model='claude-3-5-sonnet-20240620',
+            )
+
+            return json.loads('{' + result.content[0].text)  # type: ignore
+        except Exception as e:
+            logger.error(f'Error in generating LLM response: {e}')
+            raise
